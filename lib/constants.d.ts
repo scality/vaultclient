@@ -1,4 +1,5 @@
 export const httpClientFreeSocketTimeout: 55000;
+export const httpClientSocketTTL: 300000;
 export namespace InternalError {
     let code: number;
     let description: string;
