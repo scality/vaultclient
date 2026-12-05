@@ -2,9 +2,10 @@
 
 const assert = require('assert');
 const http = require('http');
+const sinon = require('sinon');
 const IAMClient = require('../../lib/IAMClient');
 
-describe('agent socket scheduling', () => {
+describe('agent sockets', () => {
     let server;
     let port;
     let pending;
@@ -56,5 +57,27 @@ describe('agent socket scheduling', () => {
             await healthcheck(client);
         }
         assert.strictEqual(new Set(usedSockets).size, 2);
+    });
+
+    it('should renew sockets after their lifetime', async () => {
+        const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
+        try {
+            const client = new IAMClient('127.0.0.1', port);
+            await healthcheck(client);
+
+            clock.tick(2 * 60 * 1000);
+            await healthcheck(client);
+            assert.strictEqual(usedSockets[1], usedSockets[0]);
+
+            // past the maximum lifetime, the socket is closed once the request is done
+            clock.tick(6 * 60 * 1000);
+            await healthcheck(client);
+            assert.strictEqual(usedSockets[2], usedSockets[0]);
+
+            await healthcheck(client);
+            assert.notStrictEqual(usedSockets[3], usedSockets[0]);
+        } finally {
+            clock.restore();
+        }
     });
 });
